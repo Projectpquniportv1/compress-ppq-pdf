@@ -1,0 +1,23 @@
+# Virtual environment
+.venv-1/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Environment variables (if you add any secrets later)
+.env
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Uploaded/temp files (if any get written locally during testing)
+*.pdf
+!templates/*.pdf

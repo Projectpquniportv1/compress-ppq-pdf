@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Press — compress PDFs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A1F33;
+    --bg-deep:#071626;
+    --line:#3A6EA5;
+    --line-soft:#1F3B5C;
+    --paper:#E8EEF5;
+    --accent:#4FD8CB;
+    --amber:#FFB454;
+    --danger:#FF6B6B;
+    --text:#E8EEF5;
+    --text-dim:#8FA8C4;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--bg-deep), var(--bg-deep)),
+      repeating-linear-gradient(0deg, var(--line-soft) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, var(--line-soft) 0 1px, transparent 1px 32px);
+    background-color:var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:48px 20px 80px;
+  }
+  .mono{font-family:'IBM Plex Mono', monospace;}
+
+  header{
+    width:100%;
+    max-width:720px;
+    margin-bottom:36px;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    color:var(--accent);
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:22px;
+    height:1px;
+    background:var(--accent);
+    display:inline-block;
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:clamp(30px, 6vw, 44px);
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  h1 em{
+    font-style:normal;
+    color:var(--accent);
+  }
+  .sub{
+    color:var(--text-dim);
+    font-size:15px;
+    max-width:52ch;
+    line-height:1.5;
+  }
+  .engine-tag{
+    margin-top:14px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--text-dim);
+    letter-spacing:.05em;
+  }
+  .engine-tag span{color:var(--amber);}
+
+  main{
+    width:100%;
+    max-width:720px;
+  }
+
+  /* --- Panel with corner registration marks, like a drafting sheet --- */
+  .panel{
+    position:relative;
+    border:1px solid var(--line);
+    background:rgba(20,45,74,0.35);
+    padding:28px;
+    margin-bottom:20px;
+  }
+  .panel::before, .panel::after,
+  .corner-tl, .corner-br{
+    content:"";
+    position:absolute;
+    width:14px;
+    height:14px;
+    border:1px solid var(--accent);
+  }
+  .panel::before{ top:-1px; left:-1px; border-right:none; border-bottom:none; }
+  .panel::after{ bottom:-1px; right:-1px; border-left:none; border-top:none; }
+  .corner-tl{ top:-1px; right:-1px; border-left:none; border-bottom:none; }
+  .corner-br{ bottom:-1px; left:-1px; border-right:none; border-top:none; }
+
+  .panel-label{
+    position:absolute;
+    top:-11px;
+    left:24px;
+    background:var(--bg-deep);
+    padding:0 8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.1em;
+    color:var(--text-dim);
+    text-transform:uppercase;
+  }
+
+  /* --- Dropzone --- */
+  #dropzone{
+    border:1.5px dashed var(--line);
+    padding:44px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  #dropzone.dragover{
+    border-color:var(--accent);
+    background:rgba(79,216,203,0.06);
+  }
+  #dropzone svg{ width:34px; height:34px; margin-bottom:14px; stroke:var(--accent); }
+  #dropzone .dz-title{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:17px;
+    font-weight:600;
+    margin-bottom:6px;
+  }
+  #dropzone .dz-sub{
+    color:var(--text-dim);
+    font-size:13px;
+  }
+  #fileInput{ display:none; }
+
+  /* --- File info row --- */
+  .file-row{
+    display:none;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:14px 0;
+    border-bottom:1px solid var(--line-soft);
+    margin-bottom:18px;
+  }
+  .file-row.show{ display:flex; }
+  .file-name{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .file-size{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--text-dim);
+    flex-shrink:0;
+  }
+  .clear-btn{
+    background:none;
+    border:none;
+    color:var(--text-dim);
+    cursor:pointer;
+    font-size:16px;
+    line-height:1;
+    padding:2px 6px;
+  }
+  .clear-btn:hover{ color:var(--danger); }
+
+  /* --- Quality selector --- */
+  .levels{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:10px;
+    margin-bottom:22px;
+  }
+  .level-btn{
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--text);
+    padding:12px 10px;
+    cursor:pointer;
+    text-align:left;
+    font-family:'IBM Plex Sans', sans-serif;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .level-btn:hover{ border-color:var(--accent); }
+  .level-btn.active{
+    border-color:var(--accent);
+    background:rgba(79,216,203,0.08);
+  }
+  .level-btn .lv-name{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:14px;
+    margin-bottom:3px;
+  }
+  .level-btn .lv-desc{
+    font-size:11.5px;
+    color:var(--text-dim);
+  }
+
+  button#compressBtn{
+    width:100%;
+    border:none;
+    background:var(--accent);
+    color:var(--bg-deep);
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:.02em;
+    padding:15px;
+    cursor:pointer;
+    transition:filter .15s ease, transform .1s ease;
+  }
+  button#compressBtn:hover:not(:disabled){ filter:brightness(1.08); }
+  button#compressBtn:active:not(:disabled){ transform:translateY(1px); }
+  button#compressBtn:disabled{
+    background:var(--line-soft);
+    color:var(--text-dim);
+    cursor:not-allowed;
+  }
+
+  /* --- Result gauge (the signature element) --- */
+  #result{ display:none; }
+  #result.show{ display:block; }
+
+  .ratio-line{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:14px;
+  }
+  .ratio-line .big{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:34px;
+    color:var(--accent);
+  }
+  .ratio-line .big span{ font-size:18px; }
+  .ratio-line .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--text-dim);
+    letter-spacing:.08em;
+    text-transform:uppercase;
+  }
+
+  .gauge{
+    position:relative;
+    height:34px;
+    background:var(--line-soft);
+    margin-bottom:10px;
+    overflow:hidden;
+  }
+  .gauge-fill{
+    position:absolute;
+    top:0; left:0; bottom:0;
+    width:0%;
+    background:repeating-linear-gradient(
+      135deg, var(--accent) 0 8px, #3fc2b5 8px 16px
+    );
+    transition:width 1s cubic-bezier(.16,1,.3,1);
+  }
+  .gauge-marker{
+    position:absolute;
+    top:0; bottom:0;
+    width:2px;
+    background:var(--amber);
+  }
+  .gauge-tick-label{
+    position:absolute;
+    top:100%;
+    margin-top:4px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    color:var(--text-dim);
+    transform:translateX(-50%);
+    white-space:nowrap;
+  }
+  .sizes-row{
+    display:flex;
+    justify-content:space-between;
+    margin-top:22px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+  }
+  .sizes-row .from{ color:var(--text-dim); }
+  .sizes-row .to{ color:var(--accent); }
+
+  a#downloadBtn{
+    display:block;
+    text-align:center;
+    text-decoration:none;
+    margin-top:20px;
+    border:1px solid var(--accent);
+    color:var(--accent);
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:14px;
+    padding:13px;
+    transition:background .15s ease;
+  }
+  a#downloadBtn:hover{ background:rgba(79,216,203,0.08); }
+
+  #status{
+    display:none;
+    align-items:center;
+    gap:10px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--text-dim);
+    margin-top:14px;
+  }
+  #status.show{ display:flex; }
+  .spinner{
+    width:12px; height:12px;
+    border:2px solid var(--line-soft);
+    border-top-color:var(--accent);
+    border-radius:50%;
+    animation:spin .7s linear infinite;
+    flex-shrink:0;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  #error{
+    display:none;
+    color:var(--danger);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    margin-top:12px;
+    border-left:2px solid var(--danger);
+    padding-left:10px;
+  }
+  #error.show{ display:block; }
+
+  footer{
+    margin-top:40px;
+    color:var(--text-dim);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    text-align:center;
+    letter-spacing:.04em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .gauge-fill{ transition:none; }
+    .spinner{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Doc. no. 004 — Rev. A</div>
+  <h1>Press your PDF <em>down</em> to size.</h1>
+  <p class="sub">Drop a file in, choose a compression grade, and it's re-drafted at a smaller footprint — images are recompressed and downsampled, everything else stays intact.</p>
+  <div class="engine-tag">Compression engine: <span>{{ engine }}</span></div>
+</header>
+
+<main>
+  <form id="compressForm" class="panel">
+    <span class="panel-label">01 — Input</span>
+
+    <div id="dropzone">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12"/>
+        <path d="M7 10l5 5 5-5"/>
+        <path d="M4 19h16"/>
+      </svg>
+      <div class="dz-title">Drop PDF here, or click to browse</div>
+      <div class="dz-sub">Single file · up to 200MB</div>
+    </div>
+    <input type="file" id="fileInput" accept="application/pdf">
+
+    <div class="file-row" id="fileRow">
+      <div class="file-name mono" id="fileName"></div>
+      <div class="file-size mono" id="fileSize"></div>
+      <button type="button" class="clear-btn" id="clearBtn" aria-label="Remove file">&times;</button>
+    </div>
+
+    <span class="panel-label" style="top:auto; position:static; display:block; margin:0 0 12px; background:none; padding:0;">02 — Grade</span>
+    <div class="levels" id="levels">
+      <button type="button" class="level-btn" data-level="screen">
+        <div class="lv-name">Screen</div>
+        <div class="lv-desc">Smallest file, ~72dpi images</div>
+      </button>
+      <button type="button" class="level-btn active" data-level="ebook">
+        <div class="lv-name">Ebook</div>
+        <div class="lv-desc">Balanced, ~120–150dpi</div>
+      </button>
+      <button type="button" class="level-btn" data-level="printer">
+        <div class="lv-name">Printer</div>
+        <div class="lv-desc">Higher quality, ~200–300dpi</div>
+      </button>
+    </div>
+
+    <button type="submit" id="compressBtn" disabled>Compress PDF</button>
+
+    <div id="status">
+      <div class="spinner"></div>
+      <span id="statusText">Compressing…</span>
+    </div>
+    <div id="error"></div>
+  </form>
+
+  <div class="panel" id="result">
+    <span class="panel-label">03 — Result</span>
+    <div class="ratio-line">
+      <div class="big" id="ratioBig">—<span>% smaller</span></div>
+      <div class="label">Reduction</div>
+    </div>
+    <div class="gauge">
+      <div class="gauge-fill" id="gaugeFill"></div>
+    </div>
+    <div class="sizes-row">
+      <span class="from" id="fromSize">original —</span>
+      <span class="to" id="toSize">compressed —</span>
+    </div>
+    <a id="downloadBtn" download>Download compressed PDF</a>
+  </div>
+</main>
+
+<footer>PDF PRESS — LOCAL COMPRESSION UTILITY</footer>
+
+<script>
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileRow = document.getElementById('fileRow');
+  const fileName = document.getElementById('fileName');
+  const fileSize = document.getElementById('fileSize');
+  const clearBtn = document.getElementById('clearBtn');
+  const compressBtn = document.getElementById('compressBtn');
+  const levels = document.getElementById('levels');
+  const form = document.getElementById('compressForm');
+  const status = document.getElementById('status');
+  const errorBox = document.getElementById('error');
+  const result = document.getElementById('result');
+  const ratioBig = document.getElementById('ratioBig');
+  const gaugeFill = document.getElementById('gaugeFill');
+  const fromSize = document.getElementById('fromSize');
+  const toSize = document.getElementById('toSize');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let selectedFile = null;
+  let selectedLevel = 'ebook';
+  let objectUrl = null;
+
+  function fmtBytes(bytes){
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/(1024*1024)).toFixed(2) + ' MB';
+  }
+
+  function setFile(file){
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf')){
+      showError('Please choose a .pdf file.');
+      return;
+    }
+    selectedFile = file;
+    fileName.textContent = file.name;
+    fileSize.textContent = fmtBytes(file.size);
+    fileRow.classList.add('show');
+    compressBtn.disabled = false;
+    hideError();
+    result.classList.remove('show');
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length) setFile(e.target.files[0]);
+  });
+  clearBtn.addEventListener('click', () => {
+    selectedFile = null;
+    fileInput.value = '';
+    fileRow.classList.remove('show');
+    compressBtn.disabled = true;
+    result.classList.remove('show');
+  });
+
+  levels.addEventListener('click', (e) => {
+    const btn = e.target.closest('.level-btn');
+    if (!btn) return;
+    document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedLevel = btn.dataset.level;
+  });
+
+  function showError(msg){
+    errorBox.textContent = '! ' + msg;
+    errorBox.classList.add('show');
+  }
+  function hideError(){
+    errorBox.classList.remove('show');
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!selectedFile) return;
+
+    hideError();
+    result.classList.remove('show');
+    compressBtn.disabled = true;
+    status.classList.add('show');
+
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+    fd.append('level', selectedLevel);
+
+    try {
+      const res = await fetch('/compress', { method: 'POST', body: fd });
+      if (!res.ok){
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Compression failed.');
+      }
+      const originalSize = parseInt(res.headers.get('X-Original-Size') || '0', 10);
+      const compressedSize = parseInt(res.headers.get('X-Compressed-Size') || '0', 10);
+      const blob = await res.blob();
+
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(blob);
+      downloadBtn.href = objectUrl;
+
+      const cd = res.headers.get('Content-Disposition') || '';
+      const match = cd.match(/filename="?([^"]+)"?/);
+      downloadBtn.download = match ? match[1] : (selectedFile.name.replace(/\.pdf$/i, '') + '-compressed.pdf');
+
+      const reduction = originalSize > 0 ? Math.max(0, Math.round((1 - compressedSize / originalSize) * 100)) : 0;
+      ratioBig.innerHTML = reduction + '<span>% smaller</span>';
+      fromSize.textContent = 'original ' + fmtBytes(originalSize);
+      toSize.textContent = 'compressed ' + fmtBytes(compressedSize);
+
+      result.classList.add('show');
+      gaugeFill.style.width = '0%';
+      requestAnimationFrame(() => {
+        setTimeout(() => { gaugeFill.style.width = reduction + '%'; }, 30);
+      });
+      result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err){
+      showError(err.message || 'Something went wrong.');
+    } finally {
+      status.classList.remove('show');
+      compressBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
